@@ -63,6 +63,15 @@
   html.dark .ring-amber-200:not(:focus-visible), html.dark .ring-amber-300:not(:focus-visible) {--tw-ring-color:#92400e}
   html.dark .ring-indigo-200:not(:focus-visible) {--tw-ring-color:#3730a3}
   html.dark .ring-red-200:not(:focus-visible) {--tw-ring-color:#7f1d1d}
+  .anim-home{ animation:in-up .3s ease-out; }
+  .anim-settings{ animation:in-up .25s ease-out; }
+  .anim-icon svg{ animation:pop .4s ease-out; }
+  .anim-gear svg{ animation:spin-once .5s ease-out; }
+  nav button:active svg{ transform:scale(.8); }
+  @keyframes in-up{ from{ opacity:0; transform:translateY(24px); } }
+  @keyframes pop{ 40%{ transform:translateY(-5px) scale(1.3); } }
+  @keyframes spin-once{ to{ transform:rotate(180deg); } }
+  @media (prefers-reduced-motion:reduce){ [class*="anim-"], [class*="anim-"] svg{ animation:none !important; } }
 </style>
 </head>
 <body class="font-sans antialiased text-slate-800">
@@ -91,6 +100,7 @@ function seedState(){
     ],
     transactions: [],
     userName: '',
+    onboarded: false,
     theme: 'auto',
     activeScreen: 'home',
     ui: { drafts: {} }
@@ -143,6 +153,7 @@ function sanitize(p){
   if (!p.goals.some(function(g){ return g.id === p.activeGoalId; })) p.activeGoalId = p.goals.length ? p.goals[0].id : null;
   if (['home','goals','cravings','history'].indexOf(p.activeScreen) < 0) p.activeScreen = 'home';
   p.userName = text(p.userName, 30, '');
+  p.onboarded = !!(p.onboarded || p.userName || p.goals.length || p.transactions.length);
   if (['light','dark','auto'].indexOf(p.theme) < 0) p.theme = 'auto';
   p.ui = { drafts: {} };
   reconcile(p);
@@ -560,6 +571,7 @@ function resetAll(){
     state = freshState();
     state.userName = keep.userName;
     state.theme = keep.theme;
+    state.onboarded = true;
     fieldErrors = {}; goalFormOpen = null; cravingFormOpen = null; settingsOpen = false;
     saveState();
     render();
@@ -971,6 +983,30 @@ function settingsPanel(){
     '</div></div>';
 }
 
+function welcomePage(){
+  return '<div data-scroll="welcome" class="max-w-[390px] mx-auto flex flex-col justify-center text-center gap-4 p-6" style="min-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))">' +
+    '<div class="mx-auto w-20 h-20 rounded-3xl bg-emerald-600 text-white text-4xl font-bold flex items-center justify-center" aria-hidden="true">\u20B1</div>' +
+    '<h1 class="text-2xl font-semibold text-slate-900">Welcome to Tipid Goals</h1>' +
+    '<p class="text-slate-600">Save a little each week, skip a craving, and reach your goals.</p>' +
+    '<label for="welcomeName" class="text-sm text-slate-600 text-left">Your name (optional)</label>' +
+    '<input id="welcomeName" data-draft-key="welcomeName" type="text" maxlength="30" class="w-full rounded-xl border border-slate-300 bg-white px-3 text-base" />' +
+    '<button type="button" data-action="start" class="w-full min-h-[44px] rounded-xl bg-emerald-600 text-white font-semibold">Get started</button>' +
+    '<p class="text-xs text-slate-500">No account needed. Your data stays on this device.</p>' +
+  '</div>';
+}
+
+var animate = null; // set on a tap, played once after the next render
+function playAnimation(app){
+  if (!animate || !app.querySelector) return;
+  var settings = animate === 'settings';
+  var body = app.querySelector('[data-mobile-body]');
+  var page = settings ? app.querySelector('[data-modal] > div') : body && body.firstElementChild;
+  var button = app.querySelector(settings ? '[data-action="settings-open"]' : 'nav [data-screen="' + animate + '"]');
+  if (page) page.classList.add(settings ? 'anim-settings' : 'anim-home');
+  if (button) button.classList.add(settings ? 'anim-gear' : 'anim-icon');
+  animate = null;
+}
+
 function render(){
   var app = document.getElementById('app');
   var html = '';
@@ -978,8 +1014,8 @@ function render(){
   applyTheme();
   if (storageDown) html += '<div role="alert" class="p-3 bg-amber-100 text-amber-700 text-sm">Storage is unavailable, so data will be lost on reload. Export a backup in Settings. <button type="button" data-action="banner-close">Dismiss</button></div>';
 
-  html += '<div class="max-w-[390px] mx-auto flex flex-col bg-white shadow-xl ring-1 ring-slate-200 overflow-hidden" style="height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))">' +
-      '<div class="flex-1 overflow-y-auto frame-scroll" data-mobile-body data-scroll="mobile-' + state.activeScreen + '">' + SCREENS.find(function(s){ return s.key === state.activeScreen; }).render('mobile') + '</div>' +
+  html += !state.onboarded ? welcomePage() : '<div class="max-w-[390px] mx-auto flex flex-col bg-white shadow-xl ring-1 ring-slate-200 overflow-hidden" style="height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))">' +
+      '<div class="flex-1 overflow-y-auto overflow-x-hidden frame-scroll" data-mobile-body data-scroll="mobile-' + state.activeScreen + '">' + SCREENS.find(function(s){ return s.key === state.activeScreen; }).render('mobile') + '</div>' +
       bottomNav(state.activeScreen) +
   '</div>';
 
@@ -1000,6 +1036,7 @@ function render(){
   });
   reapplyDraftsAndFocus(activeSel);
   manageModals(app);
+  playAnimation(app);
 }
 
 var lastTrigger = null, returnStack = [];
@@ -1068,14 +1105,17 @@ document.addEventListener('click', function(e){
       if (installPrompt){ installPrompt.prompt(); installPrompt = null; }
       else showToast(/iPhone|iPad/.test(navigator.userAgent) ? 'In Safari, tap Share, then Add to Home Screen.' : 'Open the browser menu, then tap Install app or Add to Home screen.', 6000);
       break;
+    case 'start':
+      commit(function(){ state.userName = val('welcomeName').trim().slice(0, 30); state.onboarded = true; delete state.ui.drafts.welcomeName; });
+      break;
     case 'undo': undoLast(); break;
     case 'confirm-no': pending = null; render(); break;
     case 'confirm-yes': var yes = pending.onYes; pending = null; yes(); break;
-    case 'settings-open': settingsOpen = true; render(); break;
+    case 'settings-open': animate = 'settings'; settingsOpen = true; render(); break;
     case 'settings-close': settingsOpen = false; render(); break;
     case 'settings-backdrop': if (e.target === el){ settingsOpen = false; render(); } break;
     case 'theme': commit(function(){ state.theme = el.getAttribute('data-value'); }); break;
-    case 'nav': setActiveScreen(el.getAttribute('data-screen')); break;
+    case 'nav': animate = el.getAttribute('data-screen'); setActiveScreen(el.getAttribute('data-screen')); break;
     case 'log-weekly': logWeeklySavings(val('weeklyInput')); break;
     case 'pill-weekly':
       state.ui.drafts['weeklyInput'] = el.getAttribute('data-value');
@@ -1132,7 +1172,7 @@ document.addEventListener('keydown', function(e){
   if (e.key !== 'Enter' || !e.target.matches('input')) return;
   if (e.target.matches('[data-name-input]')){ settingsOpen = false; render(); return; }
   var k = e.target.getAttribute('data-draft-key');
-  var act = { weeklyInput:'log-weekly', swapInput:'custom-swap', foodSpendInput:'log-foodspend', emergencySpendInput:'log-emergency',
+  var act = { welcomeName:'start', weeklyInput:'log-weekly', swapInput:'custom-swap', foodSpendInput:'log-foodspend', emergencySpendInput:'log-emergency',
     goalName:'save-', goalPrice:'save-', cravingLabel:'craving-save-', cravingAmount:'craving-save-' }[k];
   if (!act) return;
   if (act === 'save-') act = goalFormOpen === 'add' ? 'save-add' : 'save-edit';
