@@ -4,7 +4,8 @@ A simple savings app for students. Log your weekly savings, turn skipped craving
 
 ## Features
 
-- Weekly savings split: 40% Self-Care, 40% Food, 20% Emergency
+- Adjustable weekly savings split (default 40/40/20)
+- Weekly savings streak, entry notes and entry deletion
 - Wishlist goals with progress and estimated weeks to go
 - Craving swaps, food spend and emergency spend
 - History with dates and a monthly filter
@@ -20,6 +21,11 @@ Open `index.html` in a browser. There is nothing to install. The first visit nee
 
 Open the hosted link, then use **Settings → Install app**. On iPhone, open it in Safari and choose **Share → Add to Home Screen**.
 
+## Host it on GitHub Pages
+
+1. Upload `index.html`, `manifest.json`, `sw.js` and both icon files to a public repository.
+2. Go to **Settings → Pages**.
+3. Choose **Deploy from a branch**, then `main` and `/ (root)`, and save.
 
 ## Your data
 
