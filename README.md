@@ -21,11 +21,6 @@ Open `index.html` in a browser. There is nothing to install. The first visit nee
 
 Open the hosted link, then use **Settings → Install app**. On iPhone, open it in Safari and choose **Share → Add to Home Screen**.
 
-## Host it on GitHub Pages
-
-1. Upload `index.html`, `manifest.json`, `sw.js` and both icon files to a public repository.
-2. Go to **Settings → Pages**.
-3. Choose **Deploy from a branch**, then `main` and `/ (root)`, and save.
 
 ## Your data
 
